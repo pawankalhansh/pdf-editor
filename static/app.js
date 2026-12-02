@@ -545,7 +545,7 @@ const TOOLS = {
     accept: '.pdf', multi: false,
     options: `
       <div id="canvasEditorBox" style="display:none; margin:-40px; margin-top:20px;">
-        <!-- 3-column iLovePDF-style layout -->
+        <!-- 3-column layout -->
         <div style="display:flex; height:75vh; border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#2c2c2c;">
           
           <!-- LEFT: Page Thumbnails Sidebar -->
@@ -1490,7 +1490,7 @@ async function handleUpload(files, stateKey, listId, tool) {
     const hasCustomPreview = CUSTOM_PREVIEW_TOOLS.includes(state.currentTool);
     
     if (isPdf && !hasCustomPreview && stateKey === 'main') {
-      // Show iLovePDF-style layout
+      // Show layout
       if (tool.multi) {
         renderThumbGrid(stateKey, tool);
       } else {
@@ -1733,7 +1733,7 @@ function initSignatureCanvas() {
   $('#sigUndo')?.addEventListener('click', () => { paths.pop(); redraw(); });
 }
 
-// ===== iLovePDF CROP CONTROLLER =====
+// ===== CROP CONTROLLER =====
 class PdfCropController {
   constructor(img, fileInfo) {
     this.img = img;
