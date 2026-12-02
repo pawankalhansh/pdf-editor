@@ -1,8 +1,14 @@
-# PDF Editor
+# PDF Kit
 
 An all-in-one PDF toolkit that runs as a web app. Upload a PDF and edit, convert, organize, secure or analyze it from one simple interface.
 
 Built with **Python (Flask)** and **PyMuPDF**, with a plain HTML, CSS and JavaScript front end.
+
+## Screenshots
+
+![PDF Kit home: all tools](docs/home.png)
+
+![Merge PDF tool](docs/tool.png)
 
 ## Features
 
