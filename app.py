@@ -40,6 +40,47 @@ def cleanup_old_files(folder, max_age_hours=2):
 
 
 # ---------------------------------------------------------------------------
+# File-name guard: every name a request sends must be a plain file name inside
+# uploads/ or output/ (no "../", no absolute paths, no hidden files).
+# ---------------------------------------------------------------------------
+
+_FILE_KEYS = ('filename', 'base_filename', 'insert_filename')
+
+
+def _is_safe_name(name):
+    return isinstance(name, str) and name != '' and secure_filename(name) == name
+
+
+@app.before_request
+def _reject_unsafe_filenames():
+    names = []
+    view_name = (request.view_args or {}).get('filename')
+    if view_name is not None:
+        # download/view also serve files in result sub-folders, e.g. split_ab12cd34/page_1.pdf
+        if request.endpoint in ('download', 'view_file'):
+            names += view_name.split('/')
+        else:
+            names.append(view_name)
+    for src in (request.args, request.form):
+        if 'filename' in src:
+            names.append(src.get('filename'))
+    data = request.get_json(silent=True) if request.is_json else None
+    if isinstance(data, dict):
+        names += [data[k] for k in _FILE_KEYS if data.get(k) is not None]
+        listed = data.get('filenames')
+        if listed is not None:
+            if not isinstance(listed, list):
+                return jsonify({'error': 'filenames must be a list'}), 400
+            names += listed
+        elements = data.get('elements')
+        if isinstance(elements, list):
+            names += [el.get('image_filename') for el in elements
+                      if isinstance(el, dict) and el.get('type') == 'image']
+    if any(not _is_safe_name(n) for n in names):
+        return jsonify({'error': 'Invalid file name'}), 400
+
+
+# ---------------------------------------------------------------------------
 # Core routes
 # ---------------------------------------------------------------------------
 
@@ -1160,4 +1201,5 @@ def api_repair():
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    # debug mode lets anyone who can reach the page run code: only switch it on locally, on purpose
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1', port=5000)

@@ -873,10 +873,11 @@ const TOOLS = {
           fd.append('file', file);
           const resp = await fetch('/api/upload', {method:'POST', body:fd});
           const data = await resp.json();
+          if(!resp.ok || !data.files || !data.files.length) { alert(data.error || 'Image upload failed'); return; }
           elements.push({
               type: 'image', page_num: currentPage - 1,
               x: 100, y: 100, width: 200, height: 200,
-              image_filename: data.filename,
+              image_filename: data.files[0].path,
               preview_url: URL.createObjectURL(file)
           });
           renderElements(currentPage);

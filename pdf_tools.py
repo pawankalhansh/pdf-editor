@@ -1089,18 +1089,54 @@ def sign_pdf(input_path, output_path, signature_image_path, page_num=0,
     return output_path
 
 
+def _is_public_http_url(url):
+    """True only for http(s) URLs whose host resolves to public internet addresses.
+    Stops the server being used to read its own files or reach private/cloud-metadata addresses."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return False
+        infos = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80))
+    except (ValueError, OSError):
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global:
+            return False
+    return True
+
+
+def _html_resource_guard(uri, rel):
+    """xhtml2pdf link_callback: allow inline data: images and public web resources, never local files."""
+    if uri.startswith("data:") or _is_public_http_url(uri):
+        return uri
+    return ""
+
+
 def convert_html_to_pdf(html_input, output_path):
     from xhtml2pdf import pisa
     import requests
+    if not isinstance(html_input, str) or not html_input.strip():
+        raise ValueError("No HTML or URL given")
+    html_input = html_input.strip()
     if html_input.startswith("http://") or html_input.startswith("https://"):
+        if not _is_public_http_url(html_input):
+            raise ValueError("Only public http(s) web addresses can be converted")
         try:
-            html_content = requests.get(html_input).text
-        except Exception as e:
+            # no redirects: a public URL could otherwise bounce to a private address
+            r = requests.get(html_input, timeout=20, allow_redirects=False)
+            if r.is_redirect:
+                raise ValueError("The page redirects; paste the final address instead")
+            html_content = r.text
+        except requests.RequestException as e:
             raise ValueError(f"Failed to fetch URL: {e}")
     else:
         html_content = html_input
     with open(output_path, "wb") as result_file:
-        pisa_status = pisa.CreatePDF(html_content, dest=result_file)
+        pisa_status = pisa.CreatePDF(html_content, dest=result_file, link_callback=_html_resource_guard)
     if pisa_status.err:
         raise ValueError("Failed to generate PDF from HTML")
     return output_path
